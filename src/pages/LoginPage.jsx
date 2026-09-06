@@ -17,7 +17,8 @@ export default function LoginPage({ onLogin }) {
       const isEmail = credential.includes('@');
       const data = await requestOtp(
         isEmail ? undefined : credential,
-        isEmail ? credential : undefined
+        isEmail ? credential : undefined,
+        'bursar'
       );
       setSessionId(data.session_id);
       setStep('otp');
@@ -41,9 +42,9 @@ export default function LoginPage({ onLogin }) {
     setLoading(true);
     setError('');
     try {
-      const data = await verifyOtp(sessionId, code);
-      if (data.role !== 'bursar' && data.role !== 'head') {
-        throw new Error('Only a bursar or school head can use Bazar Pay');
+      const data = await verifyOtp(sessionId, code, 'bursar');
+      if (data.role !== 'bursar') {
+        throw new Error('Only a bursar can use Bazar Pay');
       }
       const user = {
         session_id: data.session_id,

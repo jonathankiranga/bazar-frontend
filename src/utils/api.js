@@ -38,14 +38,14 @@ api.interceptors.response.use(undefined, async (error) => {
   return Promise.reject(error);
 });
 
-// Auth
-export async function requestOtp(phone, email) {
-  const { data } = await api.post('/api/teachers/request-otp', { phone, email });
+// Auth (bazar door: bursar only)
+export async function requestOtp(phone, email, role = 'bursar') {
+  const { data } = await api.post('/api/teachers/request-otp', { phone, email, role });
   return data;
 }
 
-export async function verifyOtp(session_id, code) {
-  const { data } = await api.post('/api/teachers/verify-otp', { session_id, code });
+export async function verifyOtp(session_id, code, role = 'bursar') {
+  const { data } = await api.post('/api/teachers/verify-otp', { session_id, code, role });
   return data;
 }
 
