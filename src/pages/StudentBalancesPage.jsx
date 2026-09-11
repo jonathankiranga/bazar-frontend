@@ -8,12 +8,13 @@ export default function StudentBalancesPage({ user }) {
   const [term, setTerm] = useState('Term 1');
   const [year, setYear] = useState(new Date().getFullYear());
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('Active');
 
   useEffect(() => {
     if (!schoolId) return;
     setLoading(true);
-    getStudentBalances(schoolId, term, year).then(d => setBalances(d.students || [])).catch(console.error).finally(() => setLoading(false));
-  }, [schoolId, term, year]);
+    getStudentBalances(schoolId, term, year, undefined, statusFilter).then(d => setBalances(d.students || [])).catch(console.error).finally(() => setLoading(false));
+  }, [schoolId, term, year, statusFilter]);
 
   const filtered = balances.filter(b =>
     !search || b.full_name?.toLowerCase().includes(search.toLowerCase()) || String(b.student_id).includes(search)
@@ -24,9 +25,18 @@ export default function StudentBalancesPage({ user }) {
       <h2>Student Balances</h2>
       <div className="filters">
         <select value={term} onChange={e => setTerm(e.target.value)}>
-          <option>Term 1</option><option>Term 2</option><option>Term 3</option>
+          <option value="Term 1">Term 1</option>
+          <option value="Term 2">Term 2</option>
+          <option value="Term 3">Term 3</option>
         </select>
-        <input type="number" value={year} onChange={e => setYear(e.target.value)} style={{ width: 80 }} />
+        <select value={year} onChange={e => setYear(parseInt(e.target.value))}>
+          {[2024, 2025, 2026, 2027].map(y => <option key={y} value={y}>{y}</option>)}
+        </select>
+        <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+          <option value="Active">Active only</option>
+          <option value="Graduated">Graduated only</option>
+          <option value="all">All students</option>
+        </select>
         <input type="text" placeholder="Search student…" value={search} onChange={e => setSearch(e.target.value)} />
       </div>
       {loading ? <p>Loading…</p> : (

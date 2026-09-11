@@ -19,9 +19,13 @@ export default function ReportPage({ user }) {
       <h2>Collection Report</h2>
       <div className="filters">
         <select value={term} onChange={e => setTerm(e.target.value)}>
-          <option>Term 1</option><option>Term 2</option><option>Term 3</option>
+          <option value="Term 1">Term 1</option>
+          <option value="Term 2">Term 2</option>
+          <option value="Term 3">Term 3</option>
         </select>
-        <input type="number" value={year} onChange={e => setYear(e.target.value)} style={{ width: 80 }} />
+        <select value={year} onChange={e => setYear(parseInt(e.target.value))}>
+          {[2024, 2025, 2026, 2027].map(y => <option key={y} value={y}>{y}</option>)}
+        </select>
       </div>
       {loading ? <p>Loading…</p> : (
         <>

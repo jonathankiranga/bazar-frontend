@@ -111,8 +111,8 @@ function PaymentModal({ student, schoolId, term, year, onClose, onSaved }) {
 
 export default function RecordPaymentPage({ user }) {
   const schoolId = user?.school_id;
-  const [term] = useState('Term 1');
-  const [year] = useState(new Date().getFullYear());
+  const [term, setTerm] = useState('Term 1');
+  const [year, setYear] = useState(new Date().getFullYear());
   const [modalStudent, setModalStudent] = useState(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [msg, setMsg] = useState('');
@@ -125,6 +125,16 @@ export default function RecordPaymentPage({ user }) {
 
       {msg && <p className="form-msg success">{msg}</p>}
 
+      <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
+        <select value={term} onChange={e => setTerm(e.target.value)} className="select-sm">
+          <option value="Term 1">Term 1</option>
+          <option value="Term 2">Term 2</option>
+          <option value="Term 3">Term 3</option>
+        </select>
+        <select value={year} onChange={e => setYear(parseInt(e.target.value))} className="select-sm">
+          {[2024, 2025, 2026, 2027].map(y => <option key={y} value={y}>{y}</option>)}
+        </select>
+      </div>
       <StudentSelector
         key={refreshKey}
         schoolId={schoolId}
