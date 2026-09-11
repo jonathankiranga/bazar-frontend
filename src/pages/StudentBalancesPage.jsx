@@ -42,12 +42,13 @@ export default function StudentBalancesPage({ user }) {
       {loading ? <p>Loading…</p> : (
         <table className="table">
           <thead>
-            <tr><th>ID</th><th>Name</th><th>Class</th><th>Due (KSh)</th><th>Paid (KSh)</th><th>Balance (KSh)</th><th>Status</th></tr>
+            <tr><th>ID</th><th>NEMIS</th><th>Name</th><th>Class</th><th>Due (KSh)</th><th>Paid (KSh)</th><th>Balance (KSh)</th><th>Status</th></tr>
           </thead>
           <tbody>
             {filtered.map(b => (
               <tr key={b.student_id}>
                 <td>{b.student_id}</td>
+                <td style={{ fontFamily: 'monospace', fontSize: 12 }}>{b.nemis_number || '—'}</td>
                 <td>
                   {b.full_name}
                   {b.enrollment_status === 'Graduated' && (

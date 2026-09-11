@@ -52,7 +52,7 @@ function PaymentModal({ student, schoolId, term, year, onClose, onSaved }) {
         </div>
         <div className="student-summary">
           <strong>{student.full_name}</strong>
-          <span className="student-meta">{student.class_name} - ID: {student.student_id}</span>
+          <span className="student-meta">{student.class_name} - ID: {student.student_id}{student.nemis_number ? ` - NEMIS: ${student.nemis_number}` : ''}</span>
           <div className="balance-due">
             Balance Due: <strong>KSh {formatCurrency(student.balance)}</strong>
           </div>

@@ -146,6 +146,7 @@ export default function StudentSelector({
                   <td>{s.class_name || '-'}</td>
                   <td className="student-name">
                     {s.full_name}
+                    {s.nemis_number && <div style={{ fontSize: 10, color: '#aaa', fontFamily: 'monospace' }}>NEMIS: {s.nemis_number}</div>}
                     {isGraduated && (
                       <span style={{ marginLeft: 6, fontSize: 10, padding: '1px 6px', borderRadius: 4, backgroundColor: '#E0E0E0', color: '#666', fontWeight: 600 }}>
                         Graduated
