@@ -37,6 +37,7 @@ export default function StudentSelector({
       setStudents(r.students || []);
     } catch (err) {
       console.error(err);
+      setStudents([]);
     } finally {
       setLoading(false);
     }
