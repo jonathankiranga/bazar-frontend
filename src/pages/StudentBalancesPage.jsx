@@ -48,7 +48,12 @@ export default function StudentBalancesPage({ user }) {
             {filtered.map(b => (
               <tr key={b.student_id}>
                 <td>{b.student_id}</td>
-                <td>{b.student_name}</td>
+                <td>
+                  {b.full_name}
+                  {b.enrollment_status === 'Graduated' && (
+                    <span style={{ marginLeft: 6, fontSize: 10, padding: '1px 6px', borderRadius: 4, backgroundColor: '#E0E0E0', color: '#666', fontWeight: 600 }}>Graduated</span>
+                  )}
+                </td>
                 <td>{b.class_name || '-'}</td>
                 <td>{b.total_due?.toLocaleString()}</td>
                 <td>{b.total_paid?.toLocaleString()}</td>
