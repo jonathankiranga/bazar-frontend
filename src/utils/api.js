@@ -92,9 +92,9 @@ export async function getPayments(schoolId, params = {}) {
   return data;
 }
 
-export async function getStudentBalances(schoolId, term, year, classId) {
+export async function getStudentBalances(schoolId, term, year, classId, status) {
   const { data } = await api.get('/api/bazar-pay/student-balances', {
-    params: { school_id: schoolId, term, year, class_id: classId }
+    params: { school_id: schoolId, term, year, class_id: classId, status }
   });
   return data;
 }

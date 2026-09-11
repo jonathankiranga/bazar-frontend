@@ -19,6 +19,7 @@ export default function StudentSelector({
   const [searchQuery, setSearchQuery] = useState('');
   const [currentTerm, setCurrentTerm] = useState(initialTerm || defaultTerm);
   const [currentYear, setCurrentYear] = useState(initialYear || defaultYear);
+  const [statusFilter, setStatusFilter] = useState('Active');
 
   // Load classes on mount
   useEffect(() => {
@@ -37,7 +38,7 @@ export default function StudentSelector({
     setLoading(true);
     setLoadError('');
     try {
-      const r = await getStudentBalances(schoolId, currentTerm, currentYear, classFilter || undefined);
+      const r = await getStudentBalances(schoolId, currentTerm, currentYear, classFilter || undefined, statusFilter);
       setStudents(r.students || []);
       if ((r.students || []).length === 0) {
         setLoadError(`No active students found for ${currentTerm} ${currentYear}. Make sure students are enrolled and the correct term/year is selected.`);
@@ -58,7 +59,7 @@ export default function StudentSelector({
     }
   };
 
-  useEffect(() => { loadStudents(); }, [schoolId, currentTerm, currentYear, classFilter]);
+  useEffect(() => { loadStudents(); }, [schoolId, currentTerm, currentYear, classFilter, statusFilter]);
 
   const filteredStudents = useMemo(() => {
     if (!searchQuery.trim()) return students;
@@ -88,6 +89,11 @@ export default function StudentSelector({
         <select value={classFilter} onChange={e => setClassFilter(e.target.value)} className="select-sm">
           <option value="">All Classes</option>
           {classes.map(c => <option key={c.class_id} value={c.class_id}>{c.class_name}</option>)}
+        </select>
+        <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="select-sm">
+          <option value="Active">Active only</option>
+          <option value="Graduated">Graduated only</option>
+          <option value="all">All students</option>
         </select>
         <input
           type="text"
@@ -129,16 +135,29 @@ export default function StudentSelector({
             ) : filteredStudents.length === 0 && !loadError ? (
               <tr><td colSpan={6} className="text-center" style={{ color: '#999' }}>No students found</td></tr>
             ) : (
-              filteredStudents.map(s => (
-                <tr key={s.student_id} onClick={() => onSelect(s)} style={{ cursor: 'pointer' }}>
+              filteredStudents.map(s => {
+                const isGraduated = s.enrollment_status === 'Graduated';
+                const hasBalance = s.balance > 0;
+                const selectable = !isGraduated || hasBalance;
+                return (
+                <tr key={s.student_id}
+                  onClick={() => selectable && onSelect(s)}
+                  style={{ cursor: selectable ? 'pointer' : 'default', opacity: selectable ? 1 : 0.5 }}>
                   <td>{s.class_name || '-'}</td>
-                  <td className="student-name">{s.full_name}</td>
+                  <td className="student-name">
+                    {s.full_name}
+                    {isGraduated && (
+                      <span style={{ marginLeft: 6, fontSize: 10, padding: '1px 6px', borderRadius: 4, backgroundColor: '#E0E0E0', color: '#666', fontWeight: 600 }}>
+                        Graduated
+                      </span>
+                    )}
+                  </td>
                   <td className="currency">KSh {formatCurrency(s.total_due)}</td>
                   <td className="currency paid">KSh {formatCurrency(s.total_paid)}</td>
                   <td className="currency balance">{s.balance > 0 ? 'KSh ' + formatCurrency(s.balance) : 'Cleared'}</td>
                   <td className="action-btn">Select</td>
                 </tr>
-              ))
+              );})
             )}
           </tbody>
         </table>
