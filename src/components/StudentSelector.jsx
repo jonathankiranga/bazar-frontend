@@ -1,42 +1,57 @@
 import { useState, useEffect, useMemo } from 'react';
 import { getStudentBalances, getClasses } from '../utils/api';
 
-function formatCurrency(val) {
-  return (val || 0).toLocaleString();
-}
-
 export default function StudentSelector({ 
   schoolId, 
-  term, 
-  year, 
   onSelect, 
   initialClassId = '',
-  initialTerm = 'Term 1',
-  initialYear = new Date().getFullYear()
+  initialTerm,
+  initialYear
 }) {
+  const defaultTerm = `Term ${Math.ceil((new Date().getMonth() + 1) / 4)}`;
+  const defaultYear = new Date().getFullYear();
+
   const [classes, setClasses] = useState([]);
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState('');
   const [classFilter, setClassFilter] = useState(initialClassId);
   const [searchQuery, setSearchQuery] = useState('');
-  const [currentTerm, setCurrentTerm] = useState(initialTerm);
-  const [currentYear, setCurrentYear] = useState(initialYear);
+  const [currentTerm, setCurrentTerm] = useState(initialTerm || defaultTerm);
+  const [currentYear, setCurrentYear] = useState(initialYear || defaultYear);
 
   // Load classes on mount
   useEffect(() => {
     if (!schoolId) return;
-    getClasses(schoolId).then(r => setClasses(r.classes || [])).catch(console.error);
+    getClasses(schoolId)
+      .then(r => setClasses(r.classes || []))
+      .catch(err => console.error('Failed to load classes:', err));
   }, [schoolId]);
 
   // Load students when filters change
   const loadStudents = async () => {
-    if (!schoolId) return;
+    if (!schoolId) {
+      setLoadError('No school linked to this account. Contact your administrator.');
+      return;
+    }
     setLoading(true);
+    setLoadError('');
     try {
       const r = await getStudentBalances(schoolId, currentTerm, currentYear, classFilter || undefined);
       setStudents(r.students || []);
+      if ((r.students || []).length === 0) {
+        setLoadError(`No active students found for ${currentTerm} ${currentYear}. Make sure students are enrolled and the correct term/year is selected.`);
+      }
     } catch (err) {
-      console.error(err);
+      const msg = err.response?.data?.error || err.message || 'Failed to load students';
+      const status = err.response?.status;
+      if (status === 401) {
+        setLoadError('Session expired. Please log out and log in again.');
+      } else if (status === 403) {
+        setLoadError('Access denied. Your account may not be linked to a school.');
+      } else {
+        setLoadError(`Error loading students: ${msg}`);
+      }
       setStudents([]);
     } finally {
       setLoading(false);
@@ -45,19 +60,14 @@ export default function StudentSelector({
 
   useEffect(() => { loadStudents(); }, [schoolId, currentTerm, currentYear, classFilter]);
 
-  // Client-side name search
   const filteredStudents = useMemo(() => {
     if (!searchQuery.trim()) return students;
     const q = searchQuery.toLowerCase();
-    return students.filter(s => 
-      s.full_name.toLowerCase().includes(q) || 
+    return students.filter(s =>
+      s.full_name.toLowerCase().includes(q) ||
       s.student_id.toLowerCase().includes(q)
     );
   }, [students, searchQuery]);
-
-  const handleSelect = (student) => {
-    onSelect(student);
-  };
 
   const formatCurrency = (val) => (val || 0).toLocaleString();
 
@@ -88,6 +98,18 @@ export default function StudentSelector({
         />
       </div>
 
+      {/* Error message */}
+      {loadError && !loading && (
+        <div style={{ margin: '12px 0', padding: '10px 14px', backgroundColor: '#FFF3E0', color: '#E65100', borderRadius: 8, fontSize: 13, border: '1px solid #FFE0B2' }}>
+          {loadError}
+          {!schoolId && (
+            <div style={{ marginTop: 6, fontSize: 12, color: '#888' }}>
+              School ID: {String(schoolId)} — try logging out and back in.
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Student Table */}
       <div className="table-wrap">
         <table className="data-table">
@@ -104,11 +126,11 @@ export default function StudentSelector({
           <tbody>
             {loading ? (
               <tr><td colSpan={6} className="text-center">Loading...</td></tr>
-            ) : filteredStudents.length === 0 ? (
-              <tr><td colSpan={6} className="text-center">No students found</td></tr>
+            ) : filteredStudents.length === 0 && !loadError ? (
+              <tr><td colSpan={6} className="text-center" style={{ color: '#999' }}>No students found</td></tr>
             ) : (
               filteredStudents.map(s => (
-                <tr key={s.student_id} onClick={() => handleSelect(s)} style={{ cursor: 'pointer' }}>
+                <tr key={s.student_id} onClick={() => onSelect(s)} style={{ cursor: 'pointer' }}>
                   <td>{s.class_name || '-'}</td>
                   <td className="student-name">{s.full_name}</td>
                   <td className="currency">KSh {formatCurrency(s.total_due)}</td>
