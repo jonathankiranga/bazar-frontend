@@ -17,39 +17,34 @@ export default function PaymentsPage({ user }) {
   const [term, setTerm] = useState('');
   const [year, setYear] = useState('');
 
-  // Debounced values that actually trigger fetches
+  // Debounced value that actually triggers fetches
   const [search, setSearch] = useState('');
-  const [debouncedFilters, setDebouncedFilters] = useState(null);
 
   useEffect(() => {
     const t = setTimeout(() => setSearch(searchInput.trim()), 400);
     return () => clearTimeout(t);
   }, [searchInput]);
 
-  useEffect(() => {
-    setPage(1);
-    setDebouncedFilters({ search, method, term, year });
-  }, [search, method, term, year]);
+  useEffect(() => { setPage(1); }, [search, method, term, year]);
 
   const load = () => {
     if (!schoolId) return;
     setLoading(true);
     const params = { page, limit: PAGE_SIZE };
-    if (debouncedFilters) {
-      if (debouncedFilters.search) params.search = debouncedFilters.search;
-      if (debouncedFilters.method) params.method = debouncedFilters.method;
-      if (debouncedFilters.term) params.term = debouncedFilters.term;
-      if (debouncedFilters.year) params.year = debouncedFilters.year;
-    }
+    if (search) params.search = search;
+    if (method) params.method = method;
+    if (term)   params.term   = term;
+    if (year)   params.year   = year;
     getPayments(schoolId, params).then(d => {
       setPayments(d.payments || []);
       const pg = d.pagination || {};
-      setTotalRecords(pg.total ?? d.total ?? 0);
-      setTotalPages(Math.max(1, pg.pages ?? Math.ceil((pg.total ?? d.total ?? 0) / PAGE_SIZE)));
+      const total = pg.total ?? 0;
+      setTotalRecords(total);
+      setTotalPages(Math.max(1, pg.pages ?? Math.ceil(total / PAGE_SIZE)));
     }).catch(console.error).finally(() => setLoading(false));
   };
 
-  useEffect(() => { load(); }, [schoolId, page, debouncedFilters]);
+  useEffect(() => { load(); }, [schoolId, page, search, method, term, year]);
 
   const handleReverse = async (ref) => {
     if (!window.confirm('Reverse this payment?')) return;
@@ -130,7 +125,7 @@ export default function PaymentsPage({ user }) {
               <tr><td colSpan={7} className="text-center">No transactions match your filters</td></tr>
             ) : (
               payments.map(p => (
-                <tr key={p.id} style={p.reversed_at ? { opacity: 0.55 } : undefined}>
+                <tr key={p.transaction_reference} style={p.reversed_at ? { opacity: 0.55 } : undefined}>
                   <td className="currency">{p.transaction_reference}</td>
                   <td className="student-name">{p.student_name || p.parent_phone || '-'}</td>
                   <td className="currency">KSh {p.amount?.toLocaleString()}</td>
