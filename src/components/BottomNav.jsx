@@ -7,7 +7,6 @@ const tabs = [
   { label: 'Balances', icon: '💰', path: '/balances' },
   { label: 'Payments', icon: '📋', path: '/payments' },
   { label: 'Parents', icon: '👨‍👩‍👧', path: '/parent-subscriptions' },
-  { label: 'Report', icon: '📈', path: '/report' },
 ];
 
 export default function BottomNav() {

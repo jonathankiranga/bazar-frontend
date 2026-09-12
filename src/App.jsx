@@ -6,7 +6,6 @@ import RecordPaymentPage from './pages/RecordPaymentPage.jsx';
 import StudentBalancesPage from './pages/StudentBalancesPage.jsx';
 import PaymentsPage from './pages/PaymentsPage.jsx';
 import AccountStatementPage from './pages/AccountStatementPage.jsx';
-import ReportPage from './pages/ReportPage.jsx';
 import ParentSubscriptionsPage from './pages/ParentSubscriptionsPage.jsx';
 import BottomNav from './components/BottomNav.jsx';
 import './styles/app.css';
@@ -38,7 +37,7 @@ function AppLayout({ user, onLogin }) {
         <Route path="/balances" element={<StudentBalancesPage user={user} />} />
         <Route path="/payments" element={<PaymentsPage user={user} />} />
         <Route path="/statement" element={<AccountStatementPage user={user} />} />
-        <Route path="/report" element={<ReportPage user={user} />} />
+        <Route path="/report" element={<Navigate to="/dashboard" replace />} />
         <Route path="/parent-subscriptions" element={<ParentSubscriptionsPage user={user} />} />
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>
