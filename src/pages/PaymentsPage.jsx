@@ -130,7 +130,7 @@ export default function PaymentsPage({ user }) {
                   <td className="student-name">{p.student_name || p.parent_phone || '-'}</td>
                   <td className="currency">KSh {p.amount?.toLocaleString()}</td>
                   <td>{p.payment_method}</td>
-                  <td>{p.logged_at ? new Date(p.logged_at).toLocaleDateString() : '-'}</td>
+                  <td>{p.logged_at ? new Date(p.logged_at).toLocaleString('en-KE', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-'}</td>
                   <td>{p.reversed_at ? 'Reversed' : 'Active'}</td>
                   <td>
                     {!p.reversed_at && (
