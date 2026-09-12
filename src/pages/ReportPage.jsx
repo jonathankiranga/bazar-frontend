@@ -56,7 +56,7 @@ export default function ReportPage({ user }) {
             <tbody>
               {data?.daily_collections?.map(d => (
                 <tr key={d.date}>
-                  <td>{d.date}</td>
+                  <td>{new Date(d.date).toLocaleDateString('en-KE', { day: '2-digit', month: 'short', year: 'numeric' })}</td>
                   <td>{d.count}</td>
                   <td>{d.total?.toLocaleString()}</td>
                 </tr>
