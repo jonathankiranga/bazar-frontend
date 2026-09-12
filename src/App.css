@@ -4,7 +4,7 @@ body { font-family: 'Segoe UI', system-ui, sans-serif; background: #f5f5f5; colo
 .app-layout { min-height: 100vh; display: flex; flex-direction: column; }
 .app-content { flex: 1; }
 
-.page { padding: 20px; max-width: 900px; margin: 0 auto; }
+.page { padding: 20px 20px 80px; max-width: 900px; margin: 0 auto; }
 .page h2 { font-size: 20px; margin-bottom: 16px; color: #1a1a6c; }
 .page h3 { font-size: 16px; margin: 20px 0 10px; color: #444; }
 
