@@ -1,24 +1,44 @@
 import React, { useState } from 'react';
 import OTPInput from '../components/OTPInput.jsx';
-import { requestOtp, verifyOtp } from '../utils/api.js';
+import { requestOtp, verifyOtp, searchSchools } from '../utils/api.js';
 
 export default function LoginPage({ onLogin }) {
   const [step, setStep] = useState('credential');
   const [credential, setCredential] = useState('');
+  const [schoolQuery, setSchoolQuery] = useState('');
+  const [schools, setSchools] = useState([]);
+  const [schoolId, setSchoolId] = useState('');
+  const [searchingSchools, setSearchingSchools] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [sessionId, setSessionId] = useState('');
 
+  async function handleSchoolSearch() {
+    if (schoolQuery.trim().length < 2) { setError('Enter at least two characters of the school name.'); return; }
+    setSearchingSchools(true);
+    setError('');
+    try {
+      const data = await searchSchools(schoolQuery.trim());
+      setSchools(data.schools || []);
+      setSchoolId('');
+      if (!(data.schools || []).length) setError('No matching school found. Check the school name and try again.');
+    } catch (err) {
+      setError(err.response?.data?.error || 'Unable to search schools. Please try again.');
+    } finally { setSearchingSchools(false); }
+  }
+
   async function handleRequestOtp(e) {
-    e.preventDefault();
+    if (e?.preventDefault) e.preventDefault();
     setLoading(true);
     setError('');
     try {
       const isEmail = credential.includes('@');
+      if (!schoolId) throw new Error('Search for and select your school before continuing.');
       const data = await requestOtp(
         isEmail ? undefined : credential,
         isEmail ? credential : undefined,
-        'bursar'
+        'bursar',
+        schoolId
       );
       setSessionId(data.session_id);
       setStep('otp');
@@ -106,9 +126,22 @@ export default function LoginPage({ onLogin }) {
         <div className="bg-white rounded-card p-6 shadow-xl">
           {step === 'credential' && (
             <form onSubmit={handleRequestOtp}>
-              <label className="block text-sm font-medium mb-1.5" style={{ color: '#555' }}>
-                Phone or Email
-              </label>
+              <label className="block text-sm font-medium mb-1.5" style={{ color: '#555' }}>School</label>
+              <div className="flex gap-2 mb-2">
+                <input type="text" placeholder="Search school name" value={schoolQuery}
+                  onChange={e => { setSchoolQuery(e.target.value); setSchoolId(''); setSchools([]); }}
+                  className="input-field" required />
+                <button type="button" className="btn-secondary" onClick={handleSchoolSearch} disabled={searchingSchools}>
+                  {searchingSchools ? 'Searching…' : 'Search'}
+                </button>
+              </div>
+              {schools.length > 0 && (
+                <select value={schoolId} onChange={e => setSchoolId(e.target.value)} className="input-field mb-4" required>
+                  <option value="">Select your school</option>
+                  {schools.map(s => <option key={s.school_id} value={s.school_id}>{s.school_name}{s.region ? ` — ${s.region}` : ''}</option>)}
+                </select>
+              )}
+              <label className="block text-sm font-medium mb-1.5" style={{ color: '#555' }}>Phone or Email</label>
               <input
                 type="text"
                 placeholder="254712345678 or you@email.com"
@@ -123,7 +156,7 @@ export default function LoginPage({ onLogin }) {
                 {loading ? 'Sending OTP...' : 'Continue'}
               </button>
               <p className="text-xs text-center mt-3" style={{ color: '#aaa' }}>
-                Your school is linked to your account automatically
+                Select the school where you are registered as bursar. Your membership is verified by the server.
               </p>
             </form>
           )}
