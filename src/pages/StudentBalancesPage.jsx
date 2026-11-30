@@ -9,6 +9,7 @@ export default function StudentBalancesPage({ user }) {
   const [year, setYear] = useState(new Date().getFullYear());
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('Active');
+  const [unpaidFilter, setUnpaidFilter] = useState('all');
 
   useEffect(() => {
     if (!schoolId) return;
@@ -16,9 +17,18 @@ export default function StudentBalancesPage({ user }) {
     getStudentBalances(schoolId, term, year, undefined, statusFilter).then(d => setBalances(d.students || [])).catch(console.error).finally(() => setLoading(false));
   }, [schoolId, term, year, statusFilter]);
 
-  const filtered = balances.filter(b =>
-    !search || b.full_name?.toLowerCase().includes(search.toLowerCase()) || String(b.student_id).includes(search)
-  );
+  const filtered = balances.filter(b => {
+    const matchesSearch = !search || b.full_name?.toLowerCase().includes(search.toLowerCase()) || String(b.student_id).includes(search);
+    const percent = Number(b.unpaid_percentage || 0);
+    const matchesUnpaid = unpaidFilter === 'all' ||
+      (unpaidFilter === '0' && percent === 0) ||
+      (unpaidFilter === '1-25' && percent > 0 && percent <= 25) ||
+      (unpaidFilter === '26-50' && percent > 25 && percent <= 50) ||
+      (unpaidFilter === '51-75' && percent > 50 && percent <= 75) ||
+      (unpaidFilter === '76-99' && percent > 75 && percent < 100) ||
+      (unpaidFilter === '100' && percent >= 100);
+    return matchesSearch && matchesUnpaid;
+  });
 
   return (
     <div className="page">
@@ -37,12 +47,21 @@ export default function StudentBalancesPage({ user }) {
           <option value="Graduated">Graduated only</option>
           <option value="all">All students</option>
         </select>
+        <select value={unpaidFilter} onChange={e => setUnpaidFilter(e.target.value)}>
+          <option value="all">All unpaid percentages</option>
+          <option value="0">0% unpaid (Paid)</option>
+          <option value="1-25">1–25% unpaid</option>
+          <option value="26-50">26–50% unpaid</option>
+          <option value="51-75">51–75% unpaid</option>
+          <option value="76-99">76–99% unpaid</option>
+          <option value="100">100% unpaid</option>
+        </select>
         <input type="text" placeholder="Search student…" value={search} onChange={e => setSearch(e.target.value)} />
       </div>
       {loading ? <p>Loading…</p> : (
         <table className="table">
           <thead>
-            <tr><th>ID</th><th>NEMIS</th><th>Name</th><th>Class</th><th>Due (KSh)</th><th>Paid (KSh)</th><th>Balance (KSh)</th><th>Status</th></tr>
+            <tr><th>ID</th><th>NEMIS</th><th>Name</th><th>Class</th><th>Due (KSh)</th><th>Paid (KSh)</th><th>Balance (KSh)</th><th>Unpaid %</th><th>Status</th></tr>
           </thead>
           <tbody>
             {filtered.map(b => (

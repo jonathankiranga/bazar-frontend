@@ -132,6 +132,11 @@ export async function getParentSubscriptions(schoolId, term, year) {
   return data;
 }
 
+export async function createNoPhoneParent(data) {
+  const { data: res } = await api.post('/api/bazar-pay/parent-subscriptions/create-parent', data);
+  return res;
+}
+
 export async function payBulkSubscriptions(data) {
   const { data: res } = await api.post('/api/bazar-pay/pay-bulk-subscriptions', data);
   return res;
