@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { getParentSubscriptions, paySelectedSubscriptions, payBulkSubscriptions } from '../utils/api';
+import { getParentSubscriptions, paySelectedSubscriptions, createNoPhoneParent } from '../utils/api';
 
 export default function ParentSubscriptionsPage({ user }) {
   const schoolId = user?.school_id;
@@ -11,49 +11,87 @@ export default function ParentSubscriptionsPage({ user }) {
   const [schoolPhone, setSchoolPhone] = useState(user?.phone || '');
   const [paying, setPaying] = useState(false);
   const [msg, setMsg] = useState('');
+  const [parentName, setParentName] = useState('');
+  const [studentIds, setStudentIds] = useState([]);
+  const [savingParent, setSavingParent] = useState(false);
 
-  useEffect(() => {
+  const load = () => {
     if (!schoolId) return;
     setLoading(true);
-    setMsg('');
     getParentSubscriptions(schoolId, term, year)
       .then(d => { setData(d); setSelected({}); })
-      .catch(err => setMsg(err.message))
+      .catch(err => setMsg(err.response?.data?.error || err.message))
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    load();
   }, [schoolId, term, year]);
 
-  const toggle = (phone) => setSelected(s => ({ ...s, [phone]: !s[phone] }));
-
-  const selectedPhones = data?.parents?.filter(p => selected[p.parent_phone]) || [];
-  const selectedTotal = selectedPhones.reduce((sum, p) => sum + p.amount_due, 0);
+  const toggle = (accountId) => setSelected(current => ({ ...current, [accountId]: !current[accountId] }));
+  const unpaidParents = data?.parents?.filter(parent => !parent.is_active) || [];
+  const selectedParents = unpaidParents.filter(parent => selected[parent.parent_account_id]);
+  const selectedTotal = selectedParents.reduce((sum, parent) => sum + Number(parent.amount_due || 0), 0);
 
   const handlePay = async () => {
-    if (selectedPhones.length < 1) {
-      setMsg('Select at least one unpaid parent to send the school office M-Pesa STK prompt.');
+    if (!selectedParents.length) {
+      setMsg('Select at least one unpaid parent.');
       return;
     }
-    if (!schoolPhone) {
-      setMsg('Enter the school office phone number that will receive the STK push.');
+    if (!schoolPhone.trim()) {
+      setMsg('Enter the school office M-Pesa phone number that will pay for these subscriptions.');
       return;
     }
-    if (!window.confirm(`Send M-Pesa STK push to school office phone ${schoolPhone} for ${selectedPhones.length} selected parent(s) with a total amount of KSh ${selectedTotal.toLocaleString()}?`)) return;
+    const parentLabel = selectedParents.length === 1 ? selectedParents[0].parent_name : selectedParents.length + ' parents';
+    if (!window.confirm(`Send one M-Pesa STK prompt to school office phone ${schoolPhone} for ${parentLabel}, total KSh ${selectedTotal.toLocaleString()}?`)) return;
+
     setPaying(true);
     setMsg('');
     try {
-      // Creates STK_PENDING rows and initiates one STK push to the school office phone for the total amount.
-      const r = await paySelectedSubscriptions({
+      const result = await paySelectedSubscriptions({
         school_id: schoolId,
         term,
         year,
-        parent_phones: selectedPhones.map(p => p.parent_phone),
-        school_phone: schoolPhone,
+        parent_account_ids: selectedParents.map(parent => parent.parent_account_id),
+        school_phone: schoolPhone.trim(),
         recorded_by: user?.email || 'BAZAR'
       });
-      setMsg(r.message || r.status || `Bulk STK initiated — ref ${r.transaction_reference} — waiting for Daraja callback`);
+      setMsg(result.message || (result.status === 'pending'
+        ? `M-Pesa prompt sent to the school office. Reference: ${result.transaction_reference}. Subscriptions activate after payment confirmation.`
+        : 'Subscription payment processed.'));
+      if (result.status === 'completed') load();
     } catch (err) {
-      setMsg(`Failed: ${err.message}`);
+      setMsg(`Payment failed: ${err.response?.data?.error || err.message}`);
+    } finally {
+      setPaying(false);
     }
-    setPaying(false);
+  };
+
+  const handleCreateParent = async (event) => {
+    event.preventDefault();
+    if (!parentName.trim() || !studentIds.length) {
+      setMsg('Enter the parent name and select at least one learner.');
+      return;
+    }
+    setSavingParent(true);
+    setMsg('');
+    try {
+      await createNoPhoneParent({ parent_name: parentName.trim(), student_ids: studentIds });
+      setParentName('');
+      setStudentIds([]);
+      setMsg('Parent record created and linked to the selected learner(s). No phone number is required.');
+      load();
+    } catch (err) {
+      setMsg(`Could not create parent: ${err.response?.data?.error || err.message}`);
+    } finally {
+      setSavingParent(false);
+    }
+  };
+
+  const selectAllUnpaid = () => {
+    const next = {};
+    unpaidParents.forEach(parent => { next[parent.parent_account_id] = true; });
+    setSelected(next);
   };
 
   return (
@@ -65,111 +103,96 @@ export default function ParentSubscriptionsPage({ user }) {
           <option value="Term 2">Term 2</option>
           <option value="Term 3">Term 3</option>
         </select>
-        <select value={year} onChange={e => setYear(parseInt(e.target.value))}>
-          {[2024, 2025, 2026, 2027].map(y => <option key={y} value={y}>{y}</option>)}
+        <select value={year} onChange={e => setYear(parseInt(e.target.value, 10))}>
+          {[2024, 2025, 2026, 2027, 2028].map(y => <option key={y} value={y}>{y}</option>)}
         </select>
       </div>
 
       {msg && <div className="form-msg">{msg}</div>}
 
-      {loading ? <p>Loading…</p> : data && (
+      <section className="card" style={{ margin: '16px 0', padding: 16 }}>
+        <h3>Register a parent without a phone</h3>
+        <p style={{ color: '#666', fontSize: 13 }}>Create a parent account using the parent's name and link their learner(s). The school office can pay the subscription for this account.</p>
+        <form onSubmit={handleCreateParent}>
+          <div className="filters" style={{ alignItems: 'end' }}>
+            <label style={{ display: 'flex', flexDirection: 'column', flex: 1, gap: 6 }}>
+              Parent / guardian name
+              <input value={parentName} onChange={e => setParentName(e.target.value)} maxLength={100} required placeholder="Enter parent name" />
+            </label>
+            <label style={{ display: 'flex', flexDirection: 'column', flex: 2, gap: 6 }}>
+              Link learner(s)
+              <select multiple value={studentIds} onChange={e => setStudentIds(Array.from(e.target.selectedOptions, option => option.value))} size={Math.min(6, Math.max(3, data?.available_students?.length || 3))} required>
+                {(data?.available_students || []).map(student => (
+                  <option key={student.student_id} value={student.student_id}>{student.full_name} · {student.class_name || 'No class'} · {student.student_id}</option>
+                ))}
+              </select>
+            </label>
+            <button className="btn-small" type="submit" disabled={savingParent || !data?.available_students?.length}>
+              {savingParent ? 'Saving…' : 'Create parent record'}
+            </button>
+          </div>
+          <p style={{ color: '#777', fontSize: 12, marginTop: 6 }}>Use Ctrl (Windows) while clicking to select more than one learner.</p>
+        </form>
+      </section>
+
+      {loading ? <p>Loading subscriptions…</p> : data && (
         <>
           <div className="kpi-grid">
-            <div className="kpi-card">
-              <span className="kpi-value">{data.summary?.total_parents ?? 0}</span>
-              <span className="kpi-label">Total Parents</span>
-            </div>
-            <div className="kpi-card">
-              <span className="kpi-value">{data.summary?.active ?? 0}</span>
-              <span className="kpi-label">Active</span>
-            </div>
-            <div className="kpi-card">
-              <span className="kpi-value">{data.summary?.cashback_candidates ?? 0}</span>
-              <span className="kpi-label">Fees Paid, No Premium</span>
-            </div>
-            <div className="kpi-card">
-              <span className="kpi-value">KSh {(data.summary?.total_outstanding ?? 0).toLocaleString()}</span>
-              <span className="kpi-label">Outstanding</span>
-            </div>
+            <div className="kpi-card"><span className="kpi-value">{data.summary?.total_parents ?? 0}</span><span className="kpi-label">Total Parents</span></div>
+            <div className="kpi-card"><span className="kpi-value">{data.summary?.active ?? 0}</span><span className="kpi-label">Active</span></div>
+            <div className="kpi-card"><span className="kpi-value">{data.summary?.cashback_candidates ?? 0}</span><span className="kpi-label">Fees Paid, No Premium</span></div>
+            <div className="kpi-card"><span className="kpi-value">KSh {(data.summary?.total_outstanding ?? 0).toLocaleString()}</span><span className="kpi-label">Outstanding</span></div>
           </div>
 
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Pay</th><th>Parent</th><th>Phone</th><th>Children</th><th>Count</th><th>Status</th><th>Fees Paid?</th><th>Due (KSh)</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.parents?.map((p, i) => (
-                <tr key={p.parent_phone} className={p.cashback_candidate ? 'cashback-row' : (!p.is_active ? 'unpaid-row' : '')}>
-                  <td>
-                    {!p.is_active && (
-                      <input
-                        type="checkbox"
-                        checked={!!selected[p.parent_phone]}
-                        onChange={() => toggle(p.parent_phone)}
-                      />
-                    )}
-                  </td>
-                  <td>{p.parent_name}</td>
-                  <td>{p.parent_phone}</td>
-                  <td>{p.children_names}</td>
-                  <td>{p.child_count}</td>
-                  <td>
-                    {p.is_active
-                      ? <span style={{ color: '#2e7d32', fontWeight: 600 }}>Active{p.premium_expires_at ? ` · ${new Date(p.premium_expires_at).toLocaleDateString()}` : ''}</span>
-                      : <span style={{ color: '#d32f2f', fontWeight: 600 }}>Unpaid</span>}
-                    {p.cashback_candidate && (
-                      <span style={{ display: 'inline-block', marginLeft: 6, background: '#FFF8E1', color: '#E65100', fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 99 }}>Cashback</span>
-                    )}
-                  </td>
-                  <td>{p.fees_paid ? '✓ Paid' : '—'}</td>
-                  <td>{p.amount_due?.toLocaleString()}</td>
-                </tr>
-              ))}
-            </tbody>
-            <tfoot>
-              <tr>
-                <td colSpan="7">Selected: {selectedPhones.length} parent(s)</td>
-                <td>{selectedTotal.toLocaleString()}</td>
-              </tr>
-            </tfoot>
-          </table>
+          <div className="filters" style={{ margin: '14px 0', alignItems: 'center' }}>
+            <button className="btn-small btn-secondary" type="button" onClick={selectAllUnpaid} disabled={!unpaidParents.length}>Select all unpaid</button>
+            <button className="btn-small btn-secondary" type="button" onClick={() => setSelected({})}>Clear selection</button>
+            <span>{selectedParents.length} selected · KSh {selectedTotal.toLocaleString()}</span>
+          </div>
 
-          <div className="filters" style={{ marginTop: 16, alignItems: 'center', gap: 12 }}>
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr><th>Pay</th><th>Parent</th><th>Phone</th><th>Children</th><th>Count</th><th>Status</th><th>Fees Paid?</th><th>Due (KSh)</th></tr>
+              </thead>
+              <tbody>
+                {data.parents?.map(parent => (
+                  <tr key={parent.parent_account_id} className={parent.cashback_candidate ? 'cashback-row' : (!parent.is_active ? 'unpaid-row' : '')}>
+                    <td>
+                      {!parent.is_active && (
+                        <input type="checkbox" checked={!!selected[parent.parent_account_id]} onChange={() => toggle(parent.parent_account_id)} />
+                      )}
+                    </td>
+                    <td>{parent.parent_name}</td>
+                    <td>{parent.has_phone ? parent.parent_phone : 'No phone registered'}</td>
+                    <td>{parent.children_names}</td>
+                    <td>{parent.child_count}</td>
+                    <td>
+                      {parent.is_active
+                        ? <span style={{ color: '#2e7d32', fontWeight: 600 }}>Active</span>
+                        : <span style={{ color: '#d32f2f', fontWeight: 600 }}>Unpaid</span>}
+                      {parent.cashback_candidate && <span style={{ display: 'inline-block', marginLeft: 6, background: '#FFF8E1', color: '#E65100', fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 99 }}>Cashback</span>}
+                    </td>
+                    <td>{parent.fees_paid ? '✓ Paid' : '—'}</td>
+                    <td>{Number(parent.amount_due || 0).toLocaleString()}</td>
+                  </tr>
+                ))}
+                {!data.parents?.length && <tr><td colSpan="8" className="text-center">No linked parents found for active learners.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="filters" style={{ marginTop: 16, alignItems: 'end', gap: 12 }}>
             <label style={{ display: 'flex', flexDirection: 'column', flex: 1, fontSize: 14 }}>
               School office M-Pesa phone
-              <input
-                type="tel"
-                value={schoolPhone}
-                onChange={e => setSchoolPhone(e.target.value)}
-                placeholder="Enter school office phone to receive STK push"
-                style={{ marginTop: 6, padding: '8px 10px', fontSize: 14 }}
-              />
+              <input type="tel" value={schoolPhone} onChange={e => setSchoolPhone(e.target.value)} placeholder="Phone receiving the STK prompt" style={{ marginTop: 6, padding: '8px 10px', fontSize: 14 }} />
             </label>
-            <button className="btn-small btn-danger" style={{ padding: '8px 18px', fontSize: 14 }} disabled={paying || selectedPhones.length !== 1} onClick={handlePay}>
-              {paying ? 'Sending M-Pesa…' : `Activate Premium (KSh ${selectedTotal.toLocaleString()})`}
+            <button className="btn-small btn-danger" style={{ padding: '8px 18px', fontSize: 14 }} disabled={paying || !selectedParents.length || !schoolPhone.trim()} onClick={handlePay}>
+              {paying ? 'Sending M-Pesa…' : `Pay selected subscriptions (KSh ${selectedTotal.toLocaleString()})`}
             </button>
           </div>
-
-          <div style={{ marginTop: 12, display: 'flex', gap: 12, alignItems: 'center' }}>
-            <button className="btn-small" style={{ padding: '8px 18px', fontSize: 14 }} disabled={paying || (data && data.summary?.unpaid === 0) || !schoolPhone} onClick={async () => {
-              if (!schoolPhone) { setMsg('Enter school office phone for bulk STK push'); return; }
-              if (!window.confirm(`Send a single STK push to ${schoolPhone} covering all unpaid parents (KSh ${(data?.summary?.total_outstanding || 0).toLocaleString()})?`)) return;
-              setPaying(true); setMsg('');
-              try {
-                const r = await payBulkSubscriptions({ school_id: schoolId, term, year, school_phone: schoolPhone, recorded_by: user?.email || 'BAZAR' });
-                setMsg(r.message || `Bulk STK initiated — ref ${r.transaction_reference} — waiting for Daraja callback`);
-              } catch (err) { setMsg(`Failed: ${err.message}`); }
-              setPaying(false);
-            }}>
-              {paying ? 'Sending bulk STK…' : `Pay All Unpaid (KSh ${(data?.summary?.total_outstanding || 0).toLocaleString()})`}
-            </button>
-            <span style={{ color: '#666', fontSize: 13 }}>Bulk STK: one push to the school office phone for all unpaid parents; callbacks will activate each subscription.</span>
-          </div>
-
-          <p style={{ marginTop: 8, color: '#555', fontSize: 14 }}>
-            The M-Pesa STK push goes to the school office phone and pays the premium directly. Parents whose school fees already included premium are flagged as cashback candidates. Select exactly one unpaid parent for a single STK, or use "Pay All Unpaid" for everyone via one push.
+          <p style={{ marginTop: 8, color: '#555', fontSize: 13 }}>
+            One STK prompt is sent to the school office phone for the selected parents. The callback allocates the confirmed payment to each parent account, including accounts without a phone number.
           </p>
         </>
       )}
