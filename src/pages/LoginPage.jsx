@@ -101,8 +101,8 @@ export default function LoginPage({ onLogin }) {
           <div className="inline-flex items-center justify-center w-14 h-14 rounded-xl mb-4" style={{ backgroundColor: '#7B4F9B' }}>
             <span className="text-2xl font-bold text-white">B</span>
           </div>
-          <h1 className="text-2xl font-bold text-white">Bazar Pay</h1>
-          <p className="text-sm mt-1" style={{ color: 'rgba(255,255,255,0.7)' }}>School Fee Management</p>
+          <h1 className="text-2xl font-bold text-[#30213f]">Bazar Pay</h1>
+          <p className="text-sm mt-1" style={{ color: '#81758b' }}>School Fee Management</p>
         </div>
 
         <div className="hidden">
