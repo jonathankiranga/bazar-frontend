@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const BASE_URL = import.meta.env.VITE_API_URL || 'https://sms-backend-r0tn.onrender.com';
+const BASE_URL = import.meta.env.VITE_API_URL || 'https://backendsms.smarternowhosting.co.ke';
 
 const api = axios.create({
   baseURL: BASE_URL,
@@ -8,7 +8,7 @@ const api = axios.create({
   headers: { 'Content-Type': 'application/json' }
 });
 
-// Poll /health until server is awake before firing real requests on cold start
+// Poll /health until the configured backend is reachable before retrying a request
 let _serverReady = false;
 async function waitForServer() {
   if (_serverReady) return true;
@@ -30,7 +30,7 @@ api.interceptors.request.use(config => {
   return config;
 });
 
-// Retry GETs once on timeout/network errors (Render free tier cold starts can take ~60s).
+// Retry GETs once on timeout/network errors.
 // On 401 (expired/absent session) clear storage and bounce to login.
 api.interceptors.response.use(undefined, async (error) => {
   const config = error.config;
@@ -57,8 +57,8 @@ api.interceptors.response.use(undefined, async (error) => {
 });
 
 // Auth (bazar door: bursar only)
-export async function requestOtp(phone, email, role = 'bursar') {
-  const { data } = await api.post('/api/teachers/request-otp', { phone, email, role });
+export async function requestOtp(phone, email, role = 'bursar', school_id) {
+  const { data } = await api.post('/api/teachers/request-otp', { phone, email, role, school_id });
   return data;
 }
 
@@ -67,8 +67,8 @@ export async function verifyOtp(session_id, code, role = 'bursar') {
   return data;
 }
 
-export async function getSchools() {
-  const { data } = await api.get('/api/schools');
+export async function searchSchools(query) {
+  const { data } = await api.get('/api/schools/search', { params: { q: query } });
   return data;
 }
 
