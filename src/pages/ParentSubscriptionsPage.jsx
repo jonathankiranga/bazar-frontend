@@ -70,14 +70,14 @@ export default function ParentSubscriptionsPage({ user }) {
 
   const handleCreateParent = async (event) => {
     event.preventDefault();
-    if (!parentName.trim() || !/^\\d{5,20}$/.test(parentNationalId.replace(/[\\s-]/g, '')) || !studentIds.length) {
+    if (!parentName.trim() || !/^\d{5,20}$/.test(parentNationalId.replace(/[\s-]/g, '')) || !studentIds.length) {
       setMsg('Enter the parent name, a valid National ID number, and select at least one learner.');
       return;
     }
     setSavingParent(true);
     setMsg('');
     try {
-      await createNoPhoneParent({ parent_name: parentName.trim(), parent_national_id: parentNationalId.replace(/[\\s-]/g, ''), student_ids: studentIds });
+      await createNoPhoneParent({ parent_name: parentName.trim(), parent_national_id: parentNationalId.replace(/[\s-]/g, ''), student_ids: studentIds });
       setParentName('');
       setParentNationalId('');
       setStudentIds([]);
