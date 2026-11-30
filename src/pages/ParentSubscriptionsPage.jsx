@@ -12,6 +12,7 @@ export default function ParentSubscriptionsPage({ user }) {
   const [paying, setPaying] = useState(false);
   const [msg, setMsg] = useState('');
   const [parentName, setParentName] = useState('');
+  const [parentNationalId, setParentNationalId] = useState('');
   const [studentIds, setStudentIds] = useState([]);
   const [savingParent, setSavingParent] = useState(false);
 
@@ -69,15 +70,16 @@ export default function ParentSubscriptionsPage({ user }) {
 
   const handleCreateParent = async (event) => {
     event.preventDefault();
-    if (!parentName.trim() || !studentIds.length) {
-      setMsg('Enter the parent name and select at least one learner.');
+    if (!parentName.trim() || !/^\d{5,20}$/.test(parentNationalId.replace(/[\s-]/g, '')) || !studentIds.length) {
+      setMsg('Enter the parent name, a valid National ID number, and select at least one learner.');
       return;
     }
     setSavingParent(true);
     setMsg('');
     try {
-      await createNoPhoneParent({ parent_name: parentName.trim(), student_ids: studentIds });
+      await createNoPhoneParent({ parent_name: parentName.trim(), parent_national_id: parentNationalId.replace(/[\s-]/g, ''), student_ids: studentIds });
       setParentName('');
+      setParentNationalId('');
       setStudentIds([]);
       setMsg('Parent record created and linked to the selected learner(s). No phone number is required.');
       load();
@@ -112,12 +114,16 @@ export default function ParentSubscriptionsPage({ user }) {
 
       <section className="card" style={{ margin: '16px 0', padding: 16 }}>
         <h3>Register a parent without a phone</h3>
-        <p style={{ color: '#666', fontSize: 13 }}>Create a parent account using the parent's name and link their learner(s). The school office can pay the subscription for this account.</p>
+        <p style={{ color: '#666', fontSize: 13 }}>Register the parent using their National ID number, then link one or more learners. A phone number is not required; the school office can pay the subscription.</p>
         <form onSubmit={handleCreateParent}>
           <div className="filters" style={{ alignItems: 'end' }}>
             <label style={{ display: 'flex', flexDirection: 'column', flex: 1, gap: 6 }}>
               Parent / guardian name
               <input value={parentName} onChange={e => setParentName(e.target.value)} maxLength={100} required placeholder="Enter parent name" />
+            </label>
+            <label style={{ display: 'flex', flexDirection: 'column', flex: 1, gap: 6 }}>
+              Parent National ID number
+              <input value={parentNationalId} onChange={e => setParentNationalId(e.target.value)} inputMode="numeric" pattern="[0-9 ]{5,24}" maxLength={24} required placeholder="Enter National ID number" />
             </label>
             <label style={{ display: 'flex', flexDirection: 'column', flex: 2, gap: 6 }}>
               Link learner(s)
