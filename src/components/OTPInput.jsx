@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 
-export default function OTPInput({ onComplete, onCodeChange, length = 4 }) {
+export default function OTPInput({ onComplete, onCodeChange, length = 6 }) {
   const [values, setValues] = useState(Array(length).fill(''));
   const refs = useRef([]);
 
