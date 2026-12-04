@@ -63,10 +63,11 @@ export default function LoginPage({ onLogin }) {
     setError('');
     try {
       const data = await verifyOtp(sessionId, code);
-      if (!data.verified || !Array.isArray(data.schools) || !data.schools.length) {
-        throw new Error('No active school membership was found for this email.');
+      const bursarSchools = (data.schools || []).filter(s => Array.isArray(s.roles) && s.roles.includes('bursar'));
+      if (!data.verified || !bursarSchools.length) {
+        throw new Error('No active bursar school membership was found for this email.');
       }
-      setSchools(data.schools);
+      setSchools(bursarSchools);
       setSchoolId('');
       setStep('school');
     } catch (err) {
