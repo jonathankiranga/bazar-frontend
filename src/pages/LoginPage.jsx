@@ -1,89 +1,79 @@
 import React, { useState } from 'react';
 import OTPInput from '../components/OTPInput.jsx';
-import { requestOtp, verifyOtp, searchSchools } from '../utils/api.js';
+import { requestOtp, verifyOtp, selectSchool } from '../utils/api.js';
 
 export default function LoginPage({ onLogin }) {
   const [step, setStep] = useState('credential');
   const [credential, setCredential] = useState('');
-  const [schoolQuery, setSchoolQuery] = useState('');
   const [schools, setSchools] = useState([]);
   const [schoolId, setSchoolId] = useState('');
-  const [searchingSchools, setSearchingSchools] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [sessionId, setSessionId] = useState('');
-
-  async function handleSchoolSearch() {
-    if (schoolQuery.trim().length < 2) { setError('Enter at least two characters of the school name.'); return; }
-    setSearchingSchools(true);
-    setError('');
-    try {
-      const data = await searchSchools(schoolQuery.trim());
-      setSchools(data.schools || []);
-      setSchoolId('');
-      if (!(data.schools || []).length) setError('No matching school found. Check the school name and try again.');
-    } catch (err) {
-      setError(err.response?.data?.error || 'Unable to search schools. Please try again.');
-    } finally { setSearchingSchools(false); }
-  }
 
   async function handleRequestOtp(e) {
     if (e?.preventDefault) e.preventDefault();
     setLoading(true);
     setError('');
     try {
-      const isEmail = credential.includes('@');
-      if (!schoolId) throw new Error('Search for and select your school before continuing.');
-      const data = await requestOtp(
-        isEmail ? undefined : credential,
-        isEmail ? credential : undefined,
-        'bursar',
-        schoolId
-      );
+      const email = credential.trim().toLowerCase();
+      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+        throw new Error('Enter your registered email address.');
+      }
+      const data = await requestOtp(email);
       setSessionId(data.session_id);
       setStep('otp');
-      setError('');
     } catch (err) {
-      console.error('OTP request failed:', {
-        status: err.response?.status,
-        data: err.response?.data,
-        message: err.message
-      });
-      const errorMsg = err.response?.data?.error ||
-        (err.response?.status === 404 ? 'User not found' :
-          err.response?.status === 400 ? 'Invalid email format' :
-            err.message || 'Failed to send OTP. Check your email or phone.');
-      setError(errorMsg);
+      setError(err.response?.data?.error || err.message || 'Failed to send OTP. Check your registered email address.');
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
+  }
+
+  async function handleSelectSchool() {
+    setLoading(true);
+    setError('');
+    try {
+      if (!schoolId) throw new Error('Select the school linked to your bursar account.');
+      const data = await selectSchool(sessionId, schoolId);
+      if (data.role !== 'bursar') throw new Error('Only a bursar can use Bazar Pay');
+      const user = {
+        session_id: data.session_id,
+        teacher_id: data.teacher_id,
+        school_id: data.school_id,
+        role: data.role,
+        email: credential.trim().toLowerCase(),
+        phone: '',
+      };
+      sessionStorage.setItem('session_id', data.session_id);
+      sessionStorage.setItem('teacher_id', data.teacher_id);
+      sessionStorage.setItem('school_id', data.school_id);
+      sessionStorage.setItem('role', data.role);
+      onLogin(user);
+      window.location.hash = '#/dashboard';
+    } catch (err) {
+      setError(err.response?.data?.error || err.message || 'Unable to select this school.');
+    } finally {
+      setLoading(false);
+    }
   }
 
   async function handleVerify(code) {
     setLoading(true);
     setError('');
     try {
-      const data = await verifyOtp(sessionId, code, 'bursar');
-      if (data.role !== 'bursar') {
-        throw new Error('Only a bursar can use Bazar Pay');
+      const data = await verifyOtp(sessionId, code);
+      if (!data.verified || !Array.isArray(data.schools) || !data.schools.length) {
+        throw new Error('No active school membership was found for this email.');
       }
-      const user = {
-        session_id: data.session_id,
-        teacher_id: data.teacher_id,
-        school_id: data.school_id,
-        role: data.role,
-        email: credential.includes('@') ? credential : '',
-        phone: /^\d+$/.test(credential) ? credential : '',
-      };
-      sessionStorage.setItem('session_id', data.session_id);
-      sessionStorage.setItem('teacher_id', data.teacher_id);
-      sessionStorage.setItem('school_id', data.school_id);
-      sessionStorage.setItem('role', data.role || 'teacher');
-      onLogin(user);
-      window.location.hash = '#/dashboard';
+      setSchools(data.schools);
+      setSchoolId('');
+      setStep('school');
     } catch (err) {
-      setError(err.message || err.response?.data?.error || 'Invalid or expired code');
+      setError(err.response?.data?.error || err.message || 'Invalid or expired code');
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   }
 
   return (
@@ -122,37 +112,22 @@ export default function LoginPage({ onLogin }) {
         <div className="rounded-3xl border border-[#ece5f1] bg-white p-7 shadow-[0_20px_60px_rgba(56,32,79,0.09)] sm:p-9"><div className="mb-7"><p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-[#8b6aa0]">School bursar workspace</p><h2 className="text-3xl font-bold tracking-tight text-[#30213f]">{step === 'credential' ? 'Welcome back' : 'Verify your account'}</h2><p className="mt-2 text-sm leading-6 text-[#766d7d]">Sign in securely to access your school workspace.</p></div>
           {step === 'credential' && (
             <form onSubmit={handleRequestOtp}>
-              <label className="block text-sm font-medium mb-1.5" style={{ color: '#555' }}>School</label>
-              <div className="flex gap-2 mb-2">
-                <input type="text" placeholder="Search school name" value={schoolQuery}
-                  onChange={e => { setSchoolQuery(e.target.value); setSchoolId(''); setSchools([]); }}
-                  className="input-field" required />
-                <button type="button" className="btn-secondary" onClick={handleSchoolSearch} disabled={searchingSchools}>
-                  {searchingSchools ? 'Searching…' : 'Search'}
-                </button>
-              </div>
-              {schools.length > 0 && (
-                <select value={schoolId} onChange={e => setSchoolId(e.target.value)} className="input-field mb-4" required>
-                  <option value="">Select your school</option>
-                  {schools.map(s => <option key={s.school_id} value={s.school_id}>{s.school_name}{s.region ? ` — ${s.region}` : ''}</option>)}
-                </select>
-              )}
-              <label className="block text-sm font-medium mb-1.5" style={{ color: '#555' }}>Phone or Email</label>
+              <label className="block text-sm font-medium mb-1.5" style={{ color: '#555' }}>Registered Email Address</label>
               <input
-                type="text"
-                placeholder="254712345678 or you@email.com"
+                type="email"
+                placeholder="you@example.com"
                 value={credential}
                 onChange={e => setCredential(e.target.value)}
                 className="input-field mb-4"
                 autoFocus
-                autoComplete="email tel"
+                autoComplete="email"
                 required
               />
               <button type="submit" disabled={loading} className="btn-primary">
-                {loading ? 'Sending OTP...' : 'Continue'}
+                {loading ? 'Sending OTP...' : 'Send OTP'}
               </button>
               <p className="text-xs text-center mt-3" style={{ color: '#aaa' }}>
-                Select the school where you are registered as bursar. Your membership is verified by the server.
+                Verify your email first. Your linked schools will be displayed after OTP verification.
               </p>
             </form>
           )}
@@ -188,6 +163,27 @@ export default function LoginPage({ onLogin }) {
               </button>
             </div>
           )}
+          {step === 'school' && (
+            <div>
+              <p className="mb-3 text-sm text-[#766d7d]">Your email has been verified. Select the school where you are registered as bursar.</p>
+              <label className="block text-sm font-medium mb-1.5" style={{ color: '#555' }}>Your linked schools</label>
+              <select value={schoolId} onChange={e => setSchoolId(e.target.value)} className="input-field mb-4" required>
+                <option value="">Select your school</option>
+                {schools.map(s => (
+                  <option key={s.school_id} value={s.school_id}>
+                    {s.school_name}{s.roles?.length ? ` — ${s.roles.join(', ')}` : ''}
+                  </option>
+                ))}
+              </select>
+              <button type="button" onClick={handleSelectSchool} disabled={loading || !schoolId} className="btn-primary">
+                {loading ? 'Opening school workspace...' : 'Continue to Bazar Pay'}
+              </button>
+              <button type="button" onClick={() => { setStep('credential'); setSchools([]); setSchoolId(''); setError(''); }} className="w-full mt-3 text-center text-sm" style={{ color: '#888' }}>
+                Use a different email
+              </button>
+            </div>
+          )}
+
         </div>
 
         {error && step === 'credential' && (
