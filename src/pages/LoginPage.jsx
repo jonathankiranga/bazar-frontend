@@ -17,7 +17,7 @@ export default function LoginPage({ onLogin }) {
     setError('');
     try {
       const email = credential.trim().toLowerCase();
-      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         throw new Error('Enter your registered email address.');
       }
       const data = await requestOtp(email);
