@@ -57,18 +57,18 @@ api.interceptors.response.use(undefined, async (error) => {
 });
 
 // Auth (bazar door: bursar only)
-export async function requestOtp(phone, email, role = 'bursar', school_id) {
-  const { data } = await api.post('/api/teachers/request-otp', { phone, email, role, school_id });
+export async function requestOtp(email) {
+  const { data } = await api.post('/api/teachers/request-otp', { email });
   return data;
 }
 
-export async function verifyOtp(session_id, code, role = 'bursar') {
-  const { data } = await api.post('/api/teachers/verify-otp', { session_id, code, role });
+export async function verifyOtp(session_id, code) {
+  const { data } = await api.post('/api/teachers/verify-otp', { session_id, code });
   return data;
 }
 
-export async function searchSchools(query) {
-  const { data } = await api.get('/api/schools/search', { params: { q: query } });
+export async function selectSchool(session_id, school_id) {
+  const { data } = await api.post('/api/teachers/select-school', { session_id, school_id });
   return data;
 }
 
