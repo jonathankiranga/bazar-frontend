@@ -160,7 +160,7 @@ export default function LoginPage({ onLogin }) {
                 className="w-full mt-3 text-center text-sm"
                 style={{ color: '#888' }}
               >
-                &lt; Use a different phone or email
+                &lt; Use a different email
               </button>
             </div>
           )}
